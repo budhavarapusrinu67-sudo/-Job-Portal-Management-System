@@ -3,18 +3,33 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search, MapPin, Briefcase } from 'lucide-react';
 import { MOCK_JOBS } from '../data/jobs';
 import { useAppContext } from '../context/AppContext';
+import ApplyModal from '../components/ApplyModal';
 
 const Home = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [locationQuery, setLocationQuery] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedJob, setSelectedJob] = useState(null);
   const { user, applyForJob, appliedJobs } = useAppContext();
   const navigate = useNavigate();
+
+  const handleSearch = () => {
+    navigate(`/jobs?search=${encodeURIComponent(searchQuery)}&location=${encodeURIComponent(locationQuery)}`);
+  };
 
   const handleApply = (job) => {
     if (!user) {
       navigate('/login');
       return;
     }
-    applyForJob(job);
+    setSelectedJob(job);
+    setIsModalOpen(true);
+  };
+
+  const handleConfirmApply = (job, formData) => {
+    applyForJob(job, formData);
+    setIsModalOpen(false);
+    setSelectedJob(null);
   };
   
   const featuredJobs = MOCK_JOBS.slice(0, 3);
@@ -42,11 +57,13 @@ const Home = () => {
               type="text" 
               className="search-input" 
               placeholder="Location"
+              value={locationQuery}
+              onChange={(e) => setLocationQuery(e.target.value)}
             />
           </div>
-          <Link to="/jobs" className="btn btn-primary" style={{ padding: '12px 32px' }}>
+          <button onClick={handleSearch} className="btn btn-primary" style={{ padding: '12px 32px' }}>
             Search
-          </Link>
+          </button>
         </div>
       </section>
 
@@ -86,6 +103,13 @@ const Home = () => {
           ))}
         </div>
       </section>
+
+      <ApplyModal 
+        job={selectedJob} 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onConfirm={handleConfirmApply} 
+      />
     </div>
   );
 };

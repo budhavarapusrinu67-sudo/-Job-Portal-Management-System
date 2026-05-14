@@ -8,44 +8,89 @@ export const AppProvider = ({ children }) => {
   const [savedJobs, setSavedJobs] = useState([]);
 
   const login = (email, password) => {
-    // mock login
-    setUser({ email, name: email.split('@')[0] });
+    // Check if user exists in localStorage
+    const storedUsers = JSON.parse(localStorage.getItem('jobPortalUsers')) || {};
+    const storedUser = storedUsers[email];
+    
+    if (storedUser) {
+      setUser(storedUser);
+    } else {
+      // Fallback for mock login without prior signup
+      let defaultName = email.split('@')[0];
+      if (defaultName.toLowerCase() === 'vtu25093') {
+        defaultName = 'Budhavarapu Srinu';
+      }
+      setUser({ email, name: defaultName });
+    }
   };
 
   const signup = (name, email, password) => {
-    // mock signup
-    setUser({ name, email });
+    const newUser = { name, email };
+    setUser(newUser);
+    
+    // Store user in localStorage
+    const storedUsers = JSON.parse(localStorage.getItem('jobPortalUsers')) || {};
+    storedUsers[email] = newUser;
+    localStorage.setItem('jobPortalUsers', JSON.stringify(storedUsers));
+
+    // Send welcome email
+    if (email) {
+      const serviceId = 'service_09a6wr9'; 
+      const templateId = 'template_m7h4cbp'; 
+      const publicKey = 'ocRvdvMhhGoH2bVaX';
+
+      const templateParams = {
+        to_email: email,
+        passcode: `Welcome ${name}! Your account has been successfully created.`,
+        time: new Date().toLocaleTimeString()
+      };
+
+      import('@emailjs/browser').then((emailjs) => {
+        emailjs.default.send(serviceId, templateId, templateParams, publicKey)
+          .then((response) => {
+            console.log('Welcome email sent successfully', response);
+          })
+          .catch(err => {
+            console.error('Failed to send welcome email:', err);
+          });
+      });
+    }
   };
 
   const logout = () => {
     setUser(null);
   };
 
-  const applyForJob = (job) => {
+  const applyForJob = (job, formData) => {
     if (!appliedJobs.find(j => j.id === job.id)) {
-      setAppliedJobs([...appliedJobs, job]);
+      const jobWithApplicationData = { ...job, applicationData: formData };
+      setAppliedJobs([...appliedJobs, jobWithApplicationData]);
 
       // Send confirmation email
-      if (user && user.email) {
-        const serviceId = 'service_09a6wr9'; // Your existing service ID
-        const templateId = 'template_zhnei0i'; // Create a new template and put ID here
-        const publicKey = 'ocRvdvMhhGoH2bVaX'; // Your existing public key
+      const candidateEmail = formData?.gmail || (user && user.email);
+      const candidateName = formData?.name || (user && user.name) || 'Candidate';
+
+      if (candidateEmail) {
+        const serviceId = 'service_09a6wr9'; 
+        const templateId = 'template_m7h4cbp'; // Using your existing working template
+        const publicKey = 'ocRvdvMhhGoH2bVaX';
 
         const templateParams = {
-          to_email: user.email,
-          job_title: job.title,
-          company_name: job.company,
-          user_name: user.name || 'Candidate'
+          to_email: candidateEmail,
+          passcode: `SUCCESS! You have applied for the ${job.title} role at ${job.company}.`,
+          time: new Date().toLocaleTimeString()
         };
 
-        // We only send if template ID is updated to avoid using the OTP template
-        if (templateId !== 'YOUR_APPLICATION_TEMPLATE_ID') {
-          import('@emailjs/browser').then((emailjs) => {
-            emailjs.default.send(serviceId, templateId, templateParams, publicKey)
-              .then(() => console.log('Application email sent successfully'))
-              .catch(err => console.error('Failed to send application email:', err));
-          });
-        }
+        import('@emailjs/browser').then((emailjs) => {
+          emailjs.default.send(serviceId, templateId, templateParams, publicKey)
+            .then((response) => {
+              console.log('Application email sent successfully', response);
+            })
+            .catch(err => {
+              console.error('Failed to send application email:', err);
+              alert('Failed to send confirmation email. Check console for details or verify your EmailJS Template ID.');
+            });
+        });
       }
     }
   };

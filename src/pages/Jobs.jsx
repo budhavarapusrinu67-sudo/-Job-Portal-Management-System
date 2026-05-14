@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MOCK_JOBS } from '../data/jobs';
-import { Search, Filter, Bookmark } from 'lucide-react';
+import { Search, Filter, Bookmark, MapPin } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import ApplyModal from '../components/ApplyModal';
 
 const Jobs = () => {
-  const [searchTerm, setSearchTerm] = useState('');
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  
+  const [searchTerm, setSearchTerm] = useState(queryParams.get('search') || '');
+  const [locationTerm, setLocationTerm] = useState(queryParams.get('location') || '');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedJob, setSelectedJob] = useState(null);
+  
   const { user, applyForJob, appliedJobs, saveJob, savedJobs } = useAppContext();
   const navigate = useNavigate();
 
@@ -14,7 +22,14 @@ const Jobs = () => {
       navigate('/login');
       return;
     }
-    applyForJob(job);
+    setSelectedJob(job);
+    setIsModalOpen(true);
+  };
+
+  const handleConfirmApply = (job, formData) => {
+    applyForJob(job, formData);
+    setIsModalOpen(false);
+    setSelectedJob(null);
   };
 
   const handleSave = (job) => {
@@ -25,10 +40,12 @@ const Jobs = () => {
     saveJob(job);
   };
 
-  const filteredJobs = MOCK_JOBS.filter(job => 
-    job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    job.company.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredJobs = MOCK_JOBS.filter(job => {
+    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          job.company.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesLocation = job.location.toLowerCase().includes(locationTerm.toLowerCase());
+    return matchesSearch && matchesLocation;
+  });
 
   return (
     <div style={{ animation: 'fadeIn 0.5s ease-out' }}>
@@ -40,7 +57,7 @@ const Jobs = () => {
       </div>
 
       <div className="search-bar" style={{ margin: '0 0 40px 0', maxWidth: '100%' }}>
-        <div className="search-input-group" style={{ flex: 2 }}>
+        <div className="search-input-group" style={{ flex: 1.5 }}>
           <Search className="search-icon" />
           <input 
             type="text" 
@@ -48,6 +65,16 @@ const Jobs = () => {
             placeholder="Search by job title or company..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <div className="search-input-group" style={{ flex: 1, borderLeft: '1px solid rgba(255,255,255,0.1)' }}>
+          <MapPin className="search-icon" />
+          <input 
+            type="text" 
+            className="search-input" 
+            placeholder="Location..."
+            value={locationTerm}
+            onChange={(e) => setLocationTerm(e.target.value)}
           />
         </div>
         <button className="btn btn-primary" style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0, padding: '0 30px' }}>
@@ -94,6 +121,13 @@ const Jobs = () => {
           </div>
         )}
       </div>
+
+      <ApplyModal 
+        job={selectedJob} 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onConfirm={handleConfirmApply} 
+      />
     </div>
   );
 };
